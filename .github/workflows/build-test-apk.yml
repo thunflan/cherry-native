@@ -1,0 +1,60 @@
+name: Build Test APK (All 4 Fixes)
+
+on:
+  push:
+    branches: [test/all-fixes]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android NDK 28.2.13676358 & CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36"
+
+      - name: Extract unmodified packer stage from 1.2.1-353
+        run: |
+          mkdir -p /tmp/cherry-dl /tmp/cherry-stage/lib /tmp/cherry-stage/python
+          curl -sSfL -o /tmp/cherry-dl/353.apk \
+            https://github.com/skoghostz/cherry-native/releases/download/cherry-v1.2.1-353/CherryNative-1.2.1-353-standard-android13.apk
+          python3 - <<'PY'
+          import zipfile
+          apk = '/tmp/cherry-dl/353.apk'
+          stage = '/tmp/cherry-stage'
+          libs = [
+              'libpython3.14.so', 'libnxpack.so', 'libzbicdec.so', 'libcra.so',
+              'libdmsh_xlate.so', 'libSPIRV-Tools-shared.so', 'libdmsh_xlate_s1.so',
+              'libdmsh_spvn.so', 'libdmsh_rwspin.so', 'libunoodle.so'
+          ]
+          with zipfile.ZipFile(apk) as z:
+              for lib in libs:
+                  with open(f'{stage}/lib/{lib}', 'wb') as f:
+                      f.write(z.read(f'lib/arm64-v8a/{lib}'))
+              with open('/tmp/python.zip', 'wb') as f:
+                  f.write(z.read('assets/pack/python.zip'))
+          with zipfile.ZipFile('/tmp/python.zip') as pz:
+              pz.extractall(f'{stage}/python')
+          PY
+
+      - name: Build Test APK (Zelda OoT + Switch 1 + All 4 Fixes)
+        working-directory: android/app
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          PATH="/usr/bin:/bin:$PATH" ./gradlew -PnxPackStage=/tmp/cherry-stage -PnxGames=0400486024DEC000 -x zeldaEnvCheck -x peanutsJvmTest apk
+          cp out/nxnative-android.apk /tmp/CherryNative-test-all-fixes-oot.apk
+
+      - name: Upload Test APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CherryNative-test-all-fixes-oot
+          path: /tmp/CherryNative-test-all-fixes-oot.apk
+          retention-days: 30
