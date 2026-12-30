@@ -99,6 +99,7 @@ void vka_floor_stats(char *b, size_t n);
 void vka_floor_commit(int counted);   // DM_VK_GPU_FLOOR_AUTO=2: a submission counted by vka_floor_tail_add handed to the queue / done
 void vka_floor_done(int counted);
 void vka_gpu_floor(void);               // mtl_sub_begin: DM_VK_GPU_FLOOR's GPU clock floor on the queue (vka_dev.c)
+int vka_thermal_status(void);           // vka_perf.c: cached Android AThermal_getCurrentThermalStatus (0..6, -1 unknown; read at most once a second)
 void vka_ctl_sub(void);                 // mtl_sub_begin: live switches queued since the last frame are applied
 void vka_ctl_frame(uint64_t f);         // mtl_set_frame: per-frame counters for "capture" and "stats"
 void vka_exec_counts(uint64_t *ops, uint64_t *subs, uint64_t *rec_ns);   // vka_exec.c: clears / copies, submissions, recording time so far

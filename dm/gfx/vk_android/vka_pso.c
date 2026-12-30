@@ -1286,11 +1286,14 @@ static int gate_slots(void) {
         int mx = 0, maps = plat_maps_count(&mx);
         uint64_t av = mem_avail_mb();
         int saver = atomic_load(&g_prep) && VKA_ENV("DM_VK_RAM_SAVER", 0) > 0;
-        int cap = gate_cap(), n = vkpg_slots(av, maps, mx, cap), was = atomic_exchange(&g_gate_slots, n);
-        atomic_store(&g_gate_slots_cs, saver ? vkpg_slots(vkpg_saver_avail(av), maps, mx, cap) : n);
+        int cap = gate_cap(), base_n = vkpg_slots(av, maps, mx, cap);
+        int th = VKA_ENV("DM_VK_PSO_THERMAL", 1) ? vka_thermal_status() : -1;
+        int n = vkpg_thermal_slots(base_n, th), was = atomic_exchange(&g_gate_slots, n);
+        int cs_n = saver ? vkpg_thermal_slots(vkpg_slots(vkpg_saver_avail(av), maps, mx, cap), th) : n;
+        atomic_store(&g_gate_slots_cs, cs_n);
         atomic_store(&g_gate_maps, maps); atomic_store(&g_gate_mx, mx);
         if ((n != was || !last) && atomic_fetch_add(&g_gate_slots_logged, 1) < 32)
-            VLOGQ(pso, "background pipeline compiles: %d at once (was %d): MemAvailable %llu MiB, memory maps %d of %d (DM_VK_PSO_SLOTS at most %d%s)", n, was, (unsigned long long)av, maps, mx,
+            VLOGQ(pso, "background pipeline compiles: %d at once (was %d): MemAvailable %llu MiB, memory maps %d of %d, thermal %d (DM_VK_PSO_SLOTS at most %d%s)", n, was, (unsigned long long)av, maps, mx, th,
                  cap, atomic_load(&g_prep) ? ", DM_VK_PREPARE_SLOTS while the boot hold runs" : getenv("DM_VK_PSO_SLOTS") ? "" : VKA_ENV("DM_VK_RAM_SAVER", 0) > 0 ? ", 1 by default with RAM saver"
                  : V.driver_id == VK_DRIVER_ID_MESA_TURNIP ? ", 1 on Turnip by default" : "");
     }

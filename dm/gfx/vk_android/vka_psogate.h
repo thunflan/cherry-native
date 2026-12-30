@@ -40,6 +40,25 @@ static inline int vkpg_slots(uint64_t avail_mb, long maps, long maps_max, int ca
     return n < 1 ? 1 : n;
 }
 
+// Thermal throttling of background pipeline compiles (AThermal_getCurrentThermalStatus:
+// 0 none, 1 light, 2 moderate, 3 severe, 4 critical, 5 emergency, 6 shutdown; <0 unknown).
+// All-big-core SoCs (e.g. Snapdragon 8 Elite, 8 Oryon cores) can exceed 100 C junction during
+// the boot hold when up to 8 concurrent compiles run unchecked on MemAvailable alone.
+// Scaling concurrency down from MODERATE keeps the SoC out of deep throttling while always
+// keeping at least 1 slot open so frame-path pipelines never stall:
+//   status <= 1 (none/light) or < 0 (unknown): unchanged
+//   status == 2 (moderate): at most half of slots (min 2 when slots >= 2)
+//   status == 3 (severe):   at most 2 concurrent compiles
+//   status >= 4 (critical+): 1 compile at a time
+static inline int vkpg_thermal_slots(int slots, int thermal_status) {
+    if (slots <= 1 || thermal_status < 2) return slots < 1 ? 1 : slots;
+    if (thermal_status >= 4) return 1;
+    if (thermal_status == 3) return slots > 2 ? 2 : slots;
+    int half = slots / 2;
+    if (half < 2) half = 2;
+    return half < slots ? half : slots;
+}
+
 // Headless import can yield at the reserve, unlike a draw. Keep compilers with a history
 // of device loss or map exhaustion serial. Elsewhere, start cutting back at a quarter
 // of the map limit and stop before half, even when Android reports ample free RAM.

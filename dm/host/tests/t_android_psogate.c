@@ -158,6 +158,17 @@ int main(void) {
     for (long m = 0; m < 65530; m += 101) CHECK(vkpg_slots(6430, m + 101, 65530, 4) <= vkpg_slots(6430, m, 65530, 4), "never more as the maps climb (%ld)", m);
     for (uint64_t a = 1; a < 8000; a += 37) CHECK(vkpg_slots(a + 37, -1, 0, 4) >= vkpg_slots(a, -1, 0, 4), "never fewer as memory frees (%llu)", (unsigned long long)a);
 
+    // Thermal slot scaling (AThermal_getCurrentThermalStatus: 0..6, -1 unknown)
+    CHECK(vkpg_thermal_slots(8, -1) == 8 && vkpg_thermal_slots(8, 0) == 8 && vkpg_thermal_slots(8, 1) == 8,
+          "unknown, none, or light thermal status keeps all slots");
+    CHECK(vkpg_thermal_slots(8, 2) == 4 && vkpg_thermal_slots(4, 2) == 2 && vkpg_thermal_slots(3, 2) == 2 && vkpg_thermal_slots(2, 2) == 2 && vkpg_thermal_slots(1, 2) == 1,
+          "moderate heat halves concurrency down to at least 2 (or 1 when slots == 1)");
+    CHECK(vkpg_thermal_slots(8, 3) == 2 && vkpg_thermal_slots(4, 3) == 2 && vkpg_thermal_slots(2, 3) == 2 && vkpg_thermal_slots(1, 3) == 1,
+          "severe heat caps background compiles at 2");
+    CHECK(vkpg_thermal_slots(8, 4) == 1 && vkpg_thermal_slots(4, 5) == 1 && vkpg_thermal_slots(2, 6) == 1 && vkpg_thermal_slots(0, 0) == 1,
+          "critical/emergency/shutdown caps at 1; never returns 0");
+    for (int st = 0; st < 6; st++) CHECK(vkpg_thermal_slots(8, st + 1) <= vkpg_thermal_slots(8, st), "monotonic as thermal status rises (%d)", st);
+
     // Admission
     vkpg_state s = {0};
     CHECK(vkpg_may_enter(&s, 1, 1, 0) && vkpg_may_enter(&s, 1, 0, 0), "an idle gate admits either kind");
