@@ -22,10 +22,11 @@ final class DriverMatch {
     private static final Pattern MODEL = Pattern.compile("(?i)(?<![0-9a-z])(?:adreno(?:\\s*\\(tm\\))?[ _-]?a?|a)([678])\\d\\d(?![0-9])");
     private static final Pattern GEN = Pattern.compile("(?i)(?<![0-9a-z])gen[ _-]?8(?![0-9])");   // Turnip's name for Adreno 8xx
     private static final Pattern SOC = Pattern.compile("(?i)(?<![0-9a-z])(?:sd[ _-]?)?8[ _-]?g(?:en)?[ _-]?([123])(?![0-9])");   // Snapdragon 8 Gen 1 to 3: Adreno 7xx
+    private static final Pattern SOC_8XX = Pattern.compile("(?i)(?<![0-9a-z])(?:sd[ _-]?)?8s?[ _-]?g(?:en)?[ _-]?[45](?![0-9])");   // Snapdragon 8s Gen 4 / 8 Gen 4-5: Adreno 8xx
     private static final Pattern ELITE = Pattern.compile("(?i)8[ _-]?elite");   // Snapdragon 8 Elite: Adreno 8xx
     private static final Pattern NOTES = Pattern.compile("(?i)\\b(?:for|unified:?)\\s+((?:adreno\\s+)?a?[678]xx(?:\\s*(?:,|/|and|or)\\s*(?:adreno\\s+)?a?[678]xx)*)");
 
-    /** The families a name says ("a8xx", "Adreno 740", "Gen8", "8gen2", "8 Elite"); empty when it names none. A version number alone ("v840") is no GPU */
+    /** The families a name says ("a8xx", "Adreno 740", "Gen8", "8gen2", "8s Gen 4", "8 Elite"); empty when it names none. A version number alone ("v840") is no GPU */
     static TreeSet<String> families(String name) {
         TreeSet<String> out = new TreeSet<>();
         if (name == null) return out;
@@ -34,7 +35,7 @@ final class DriverMatch {
             Matcher m = p.matcher(s);
             while (m.find()) out.add(m.group(1) + "xx");
         }
-        if (GEN.matcher(s).find() || ELITE.matcher(s).find()) out.add("8xx");
+        if (GEN.matcher(s).find() || ELITE.matcher(s).find() || SOC_8XX.matcher(s).find()) out.add("8xx");
         if (SOC.matcher(s).find()) out.add("7xx");
         return out;
     }

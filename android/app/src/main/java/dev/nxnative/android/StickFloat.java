@@ -78,4 +78,23 @@ final class StickFloat {
         if (Math.hypot(dx, dy) > slop) return FLOAT;
         return !up ? WAIT : ms <= tapMs ? TAP : NONE;
     }
+
+    /**
+     * Fixed-mode relative origin (Yuzu-style): returns the control index when a touch lands on a free FIXED stick,
+     * or -1 otherwise. Shifting subsequent coordinates by {@link #fixedShift} anchors the neutral (0, 0) origin
+     * at the thumb's landing spot so an off-centre press never kicks the stick backwards or sideways before the
+     * player pushes in their intended direction, while the visual stick base stays fixed in place.
+     */
+    static int fixedPick(int n, int[] kind, int[] stick, float[] cx, float[] cy, float[] r, int[] fixedTaken, float x, float y, int[] modes) {
+        int host = hit(n, kind, cx, cy, r, x, y);
+        if (host < 0 || kind[host] != STICK) return -1;
+        int s = stick[host];
+        if (s < 0 || s >= modes.length || modes[s] != FIXED || fixedTaken[s] >= 0) return -1;
+        return host;
+    }
+
+    /** Coordinate shift (dx, dy) that maps the thumb's landing point onto the fixed stick's centre. */
+    static float[] fixedShift(float cx, float cy, float downX, float downY) {
+        return new float[] {cx - downX, cy - downY};
+    }
 }

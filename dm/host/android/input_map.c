@@ -152,7 +152,7 @@ void nxin_pad_out(nxin_pad *p, float dz, uint64_t *buttons, int32_t *lx, int32_t
 // drift does not drop it and a slide to a neighbour moves over a little past the middle
 #define STICK_GRAB 1.4f
 #define STICK_FULL 0.8f   // full tilt at this fraction of the radius
-#define STICK_DEAD 0.1f
+#define STICK_DEAD 0.08f  // radial dead zone, smoothly rescaled to 0..1 in tilt()
 #define DPAD_GRAB 1.3f
 #define DPAD_HOLD 1.4f
 #define BUTTON_GRAB 1.5f   // out to here only between two buttons that can be pressed together; alone a button reaches 1.0 radius
@@ -279,11 +279,15 @@ static void feel(const nxin_touch *t, nxin_pointer *p) {   // a finger on the bu
     }
     p->on = on; p->dir = dir;
 }
-static void tilt(nxin_touch *t, const nxin_pointer *p) {   // how far a finger tilts its stick
+static void tilt(nxin_touch *t, const nxin_pointer *p) {   // how far a finger tilts its stick (smooth rescaled radial dead zone)
     const nxhost_touch_control *c = &t->c[p->ctl]; float dx, dy; dist(t, c, p->x, p->y, &dx, &dy);
     float sx = dx / (c->r * STICK_FULL), sy = -dy / (c->r * STICK_FULL), m = sqrtf(sx * sx + sy * sy);
-    if (m > 1) { sx /= m; sy /= m; }
-    if (m < STICK_DEAD) sx = sy = 0;
+    if (m <= STICK_DEAD) { sx = sy = 0; }
+    else {
+        float scaled = m >= 1.f ? 1.f : (m - STICK_DEAD) / (1.f - STICK_DEAD);
+        float k = scaled / m;
+        sx *= k; sy *= k;
+    }
     t->sx[c->stick] = sx; t->sy[c->stick] = sy;
 }
 static void update(nxin_touch *t) {   // every control's state from the fingers on the controls

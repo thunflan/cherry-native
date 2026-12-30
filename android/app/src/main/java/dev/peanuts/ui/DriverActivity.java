@@ -42,6 +42,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 
 import javax.net.ssl.HttpsURLConnection;
@@ -208,9 +209,15 @@ public final class DriverActivity extends Activity {
         boolean useDefault = gameTitleId != null && chosen == null;
         if (gameTitleId != null)
             list.addView(choice(defaultTitle, dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.ui296_follow_the_recommendation_for_this_game_or), useDefault, null, true));
+        Set<String> votes = loadVotes();
         boolean useSystem = !useDefault && pickedDriver(drivers, chosen) == null;
-        list.addView(choice(dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.common_system), gpu != null ? dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.ui296_the_phone_s_own_driver_for_its) + gpu + "." : dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.ui296_the_phone_s_own_driver), useSystem, null, false));
-        for (DriverPort.Driver d : drivers) list.addView(choice(d.name, withProblem(about(d), problem(d)), d.dir.getName().equals(chosen), d, false));
+        String sysLine = gpu != null ? dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.ui296_the_phone_s_own_driver_for_its) + gpu + "." : dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.ui296_the_phone_s_own_driver);
+        list.addView(choice(dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.common_system), withBadge(sysLine, DriverRating.badge(votes, gpu, gameTitleId, DriverRating.SYSTEM, "System")), useSystem, null, false, gpu, votes));
+        for (DriverPort.Driver d : drivers) {
+            CharSequence desc = withProblem(about(d), problem(d));
+            String badge = DriverRating.badge(votes, gpu, gameTitleId, d.dir.getName(), d.name);
+            list.addView(choice(d.name, withBadge(desc, badge), d.dir.getName().equals(chosen), d, false, gpu, votes));
+        }
 
         PUi.add(content, PUi.section(this, dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.ui_add_a_driver)), PUi.SECTION_GAP);
         String family = DriverMatch.family(gpu);
@@ -280,6 +287,31 @@ public final class DriverActivity extends Activity {
         return s;
     }
 
+    /** Appends a community or personal thumbs-up recommendation badge in the accent leaf colour. */
+    private CharSequence withBadge(CharSequence base, String badge) {
+        if (badge == null || badge.isEmpty()) return base;
+        android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(base == null ? "" : base);
+        if (s.length() > 0) s.append('\n');
+        int from = s.length();
+        s.append(badge);
+        s.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.bn_leaf)), from, s.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+
+    private java.util.Set<String> loadVotes() {
+        SharedPreferences sp = getSharedPreferences("peanuts_drivers", MODE_PRIVATE);
+        return DriverRating.parseVotes(sp.getString(DriverRating.PREF_KEY, ""));
+    }
+
+    private void toggleThumb(String gpu, DriverPort.Driver d) {
+        java.util.Set<String> votes = loadVotes();
+        String key = d == null ? DriverRating.SYSTEM : d.dir.getName();
+        boolean nowUp = DriverRating.toggleVote(votes, gpu, gameTitleId, key);
+        getSharedPreferences("peanuts_drivers", MODE_PRIVATE).edit().putString(DriverRating.PREF_KEY, DriverRating.formatVotes(votes)).apply();
+        Toasts.makeText(this, nowUp ? "Marked as recommended on this device" : "Removed recommendation", android.widget.Toast.LENGTH_SHORT).show();
+        render();
+    }
+
     /** A driver's line under its name: version and author, and the app's recommendation */
     private static String about(DriverPort.Driver d) {
         StringBuilder s = new StringBuilder();
@@ -290,8 +322,12 @@ public final class DriverActivity extends Activity {
         return s.toString();
     }
 
-    /** A driver to pick: a radio, its name over its line, Remove beside a custom one */
+    /** A driver to pick: a radio, its name over its line, thumbs-up toggle and Remove beside a custom one */
     private LinearLayout choice(String title, CharSequence line, boolean on, DriverPort.Driver d, boolean useDefault) {
+        return choice(title, line, on, d, useDefault, null, null);
+    }
+
+    private LinearLayout choice(String title, CharSequence line, boolean on, DriverPort.Driver d, boolean useDefault, String gpu, java.util.Set<String> votes) {
         LinearLayout r = row(title, line, v -> pick(d, useDefault));
         RadioButton radio = new RadioButton(this);
         radio.setChecked(on);
@@ -300,6 +336,11 @@ public final class DriverActivity extends Activity {
         radio.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         r.addView(radio, 0);
         r.setContentDescription(title + (on ? ", in use" : ""));
+        if (!useDefault && votes != null) {
+            String key = d == null ? DriverRating.SYSTEM : d.dir.getName();
+            boolean up = DriverRating.isUpvoted(votes, gpu, gameTitleId, key);
+            r.addView(PUi.button(this, up ? "\uD83D\uDC4D" : "Like", up ? PUi.Kind.TONAL : PUi.Kind.QUIET, v -> toggleThumb(gpu, d)));
+        }
         if (d != null) r.addView(PUi.button(this, dev.nxnative.android.Tx.s(dev.nxnative.android.R.string.ui_remove), PUi.Kind.QUIET, v -> remove(d)));
         return r;
     }
