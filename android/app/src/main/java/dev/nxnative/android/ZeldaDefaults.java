@@ -48,9 +48,12 @@ final class ZeldaDefaults {
         // Asterwake 1.0.13's default-on Zelda options (its Thor recommend row), now owned by the presets; off: Keep cave walls, Hidden layers, Max resolution, Texture pool x2
         for (String o : ASTER_ON) e.putBoolean(Prefs.gameKey("opt_" + o, id), true);
         for (String o : ASTER_OFF) e.putBoolean(Prefs.gameKey("opt_" + o, id), false);
-        e.putBoolean(Prefs.gameKey("vk_adpf_span_any", id), true)        // Keep GPU clock up
+        // Keep GPU clock up (vk_adpf_span_any) only in Performance 60: keeping it on in BASE / Fidelity 30 / Low End
+        // holds Adreno 8xx clocks high in menus and idle scenes, raising device temperature without helping 30 fps.
+        // Async pipeline compiles (vk_pso_async) stay off in Fidelity 30 so uncompiled draws are never skipped.
+        e.putBoolean(Prefs.gameKey("vk_adpf_span_any", id), perf)        // Keep GPU clock up
          .putBoolean(Prefs.gameKey("predict_pipelines", id), true)       // Predict unseen pipelines (DM_VK_PREDICT=1)
-         .putBoolean(Prefs.gameKey("vk_pso_async", id), true);
+         .putBoolean(Prefs.gameKey("vk_pso_async", id), which != FID30);
         if (which == BASE) {
             for (String k : new String[] {"DM_VK_CHUNK_PASS", "DM_VK_ADPF_SPAN_ANY", "DM_VK_DISPATCH_ORDER",
                     "DM_VK_SUBMIT_MERGE", "DM_VK_FLOW_REORDER", "DM_VK_DISP_STAMP", "DM_VK_DISP_DESC_CACHE"}) AdvancedSettings.put(e, k, id, null);

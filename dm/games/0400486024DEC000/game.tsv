@@ -111,6 +111,10 @@ res_preset_from	max-performance	performance
 # Full vegetation starts on everywhere since 2026-12-05 (the player's pick: the whole picture is worth its ~1.6 ms); turning it off in Game settings still saves that time
 # AYN Thor with Turnip, measured in field combat and town traversal. See README.md "Asterwake on Adreno 740".
 # The Hyrule Field long-route read-ahead and pool-release comparisons are in README.md "Asterwake on Adreno 740".
+recommend	driver.id=8,driver.version>=0x80320000	driver=system
+recommend	gpu.vendor=0x5143	res_preset=performance
+recommend	driver.id=8	option.DM_VK_RAWLOAD=on option.DM_OOT_SHORT_YIELD=on option.DM_VK_REPLAY_HOT=on option.DM_VK_PUSH_DELTA=on option.DM_VK_FIRST_EDGES_AFTER_UPLOAD=on option.DM_VK_OOT_LIGHT_ATLAS_PREFETCH=on option.DM_VK_PROFILE_EDITS=on option.DM_VK_MESH_PAYLOAD_DIRECT=on option.DM_QOS_MAP=on option.DM_VK_IMG_PARK=on
+recommend	driver.id=18	option.DM_VK_RAWLOAD=on option.DM_OOT_SHORT_YIELD=on option.DM_VK_REPLAY_HOT=on option.DM_VK_PUSH_DELTA=on option.DM_VK_FIRST_EDGES_AFTER_UPLOAD=on option.DM_VK_OOT_LIGHT_ATLAS_PREFETCH=on option.DM_VK_OCCLUSION=on option.DM_VK_PROFILE_EDITS=on option.DM_VK_MESH_PAYLOAD_DIRECT=on option.DM_QOS_MAP=on option.DM_VK_IMG_PARK=on option.DM_VK_PREWARM=on option.DM_VK_PSO_SLOTS=on option.DM_VK_RC_GPU=on option.DM_MEM_KEEP_MB=on option.DM_VK_UNPLACE_ASYNC=on
 # Advanced › 3D scene (testers): fixed scales, labelled by scale (the launcher adds the size at the Advanced window where it has an output row). Names kept from before the
 # presets: a stored choice keeps working (ResPresets.current maps it to a preset where one matches)
 scene_scale	720p	0.6133	fixed	Fixed 0.6133
