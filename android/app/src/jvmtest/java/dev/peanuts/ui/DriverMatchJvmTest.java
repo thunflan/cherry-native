@@ -23,6 +23,8 @@ public final class DriverMatchJvmTest {
         eq("[7xx]", DriverMatch.families("turnip_Sep-09-2025_dcfa4fa_oneui7_8gen2"));
         eq("[7xx]", DriverMatch.families("Balemuni_Apex_v2_ULTIMATE_SD8Gen2"));
         eq("[8xx]", DriverMatch.families("a8xx_0x5_handle with an a830v2 descriptor"));
+        eq("[8xx]", DriverMatch.families("Turnip_SD8sGen4_Test"));
+        eq("[8xx]", DriverMatch.families("Adreno (TM) 825"));
         eq("[7xx]", DriverMatch.families("Adreno (TM) 740"));
         // driver versions, dates and commits are no GPU
         eq("[]", DriverMatch.families("Turnip_v26.0.0_R8_Gmem"));
