@@ -318,6 +318,10 @@ final class TouchControls extends View {
     // Floating: the pointer on each stick (0 left, 1 right; -1 none) and what its touches are shifted by for the host (the parked stick's centre − where it came down)
     private final int[] floatId = {-1, -1};
     private final float[] floatDx = new float[2], floatDy = new float[2];
+    // Fixed sticks (Yuzu-style relative origin): keeps the visual stick fixed in place while shifting the pointer so
+    // initial touch-down lands dead-centre at (0, 0), preventing accidental backward/sideways kicks before moving.
+    private final int[] fixedId = {-1, -1};
+    private final float[] fixedDx = new float[2], fixedDy = new float[2];
     // Floating and Hidden: the host has the sticks PARK view widths to the left (layout), out of every finger's reach. Only the floated pointers, shifted onto that
     // spot, reach them, so every other touch off the buttons and the D-pad is the game's touchscreen, a tap where a stick is drawn (or hidden) too
     private static final float PARK = 4;
@@ -343,7 +347,7 @@ final class TouchControls extends View {
         if (input) Native.touchControlsEnable(active() && !editing);   // off: every touch in the picture is the game's touchscreen
         scheduleHide();
         Arrays.fill(pressed, 0); Arrays.fill(prev, 0); Arrays.fill(sticks, 0);
-        if (!active() || editing) Arrays.fill(floatId, -1);   // disabled: the host let go of every pointer (it keeps them while it stays enabled)
+        if (!active() || editing) { Arrays.fill(floatId, -1); Arrays.fill(fixedId, -1); }   // disabled: the host let go of every pointer (it keeps them while it stays enabled)
         invalidate();
     }
 
@@ -531,7 +535,7 @@ final class TouchControls extends View {
             i++;
         }
         int kept = input ? Native.touchControlsSet(f) : host ? -1 : f.length / 6;   // without a host nothing is handed over, and everything is drawn
-        Arrays.fill(floatId, -1);   // a new layout: the host let go of every pointer
+        Arrays.fill(floatId, -1); Arrays.fill(fixedId, -1);   // a new layout: the host let go of every pointer
         boolean was = available;
         available = kept == f.length / 6;
         if (!available && was != available) note("on-screen controls: this host takes no layout (" + kept + "): not drawn");
@@ -1277,6 +1281,11 @@ final class TouchControls extends View {
             } else { x += floatDx[s]; y += floatDy[s]; }
             if (up) { floatId[s] = -1; invalidate(); }   // drawn back home
         }
+        for (int s = 0; s < 2; s++) if (fixedId[s] == id) {   // Fixed stick relative origin: touch-down starts at neutral (0, 0)
+            boolean up = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP;
+            x += fixedDx[s]; y += fixedDy[s];
+            if (up) fixedId[s] = -1;
+        }
         if (input) Native.touch2(action, id, x / w, y / h, major / h);   // with the contact size (input_map.c: Contact area)
     }
 
@@ -1353,6 +1362,12 @@ final class TouchControls extends View {
                     invalidate();   // drawn under the thumb now, in this frame, not only once it moves
                     break;
                 }
+                int fx = active() ? StickFloat.fixedPick(n, kind, stick, cx, cy, r, fixedId, e.getX(i), e.getY(i), smode) : -1;
+                if (fx >= 0) {
+                    int s = stick[fx];
+                    float[] sh = StickFloat.fixedShift(cx[fx], cy[fx], e.getX(i), e.getY(i));
+                    fixedId[s] = id; fixedDx[s] = sh[0]; fixedDy[s] = sh[1];
+                }
                 if (!beside && active() && !onControls(e.getX(i), e.getY(i))) { dropped.add(id); break; }   // Touch beside the buttons off: not the game's touchscreen
                 send(act, id, e.getX(i), e.getY(i), e.getEventTime(), e.getTouchMajor(i));
                 break;
@@ -1390,7 +1405,7 @@ final class TouchControls extends View {
                 dropped.clear(); ownPtr.clear(); Arrays.fill(held, false); stopTimed();
                 toggleId = -1;
                 removeCallbacks(longPress);
-                Arrays.fill(floatId, -1); invalidate();   // a floated stick goes back home, also at zero tilt
+                Arrays.fill(floatId, -1); Arrays.fill(fixedId, -1); invalidate();   // a floated stick goes back home, also at zero tilt
                 send(act, 0, 0, 0, 0, 0);
                 scheduleHide();
                 break;
